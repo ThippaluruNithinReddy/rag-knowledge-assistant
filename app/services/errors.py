@@ -7,8 +7,6 @@ from the provider. Clients should get a short message and the right HTTP status,
 while the full error stays in the server logs.
 """
 
-from google.api_core.exceptions import ResourceExhausted
-
 RATE_LIMIT_MARKERS = ("429", "resource_exhausted", "rate limit", "rate_limit", "quota")
 INVALID_KEY_MARKERS = (
     "api key not valid",
@@ -41,7 +39,8 @@ def is_rate_limited(exc: BaseException) -> bool:
     seen: set[int] = set()
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if isinstance(current, ResourceExhausted):
+        # Matched by name so this file does not depend on any one Google package.
+        if type(current).__name__ == "ResourceExhausted":
             return True
         current = current.__cause__ or current.__context__
 
