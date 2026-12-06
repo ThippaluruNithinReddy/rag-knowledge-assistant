@@ -56,10 +56,10 @@ def classify_error(exc: BaseException) -> tuple[int, str]:
     text = _error_chain_text(exc)
 
     if any(marker in text for marker in INVALID_KEY_MARKERS):
+        # The keys belong to the server, so this is a configuration problem, not the user's fault.
         return (
-            400,
-            "An API key was rejected by the provider. Check the key you entered, "
-            "or clear it to use the server's key.",
+            503,
+            "The AI service is not configured correctly right now. Please try again later.",
         )
 
     if is_rate_limited(exc):

@@ -16,7 +16,7 @@ import logging
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 
 from app.models.schemas import (
     DocumentStatusResponse,
@@ -28,6 +28,7 @@ from app.services.chunker import chunk_documents
 from app.services.document_loader import load_document
 from app.services.errors import classify_error
 from app.services.rag_chain import run_rag
+from app.services.rate_limit import RateLimiter
 from app.services.vector_store import create_and_save_store, index_exists, load_store
 
 router = APIRouter(tags=["rag"])
@@ -40,6 +41,9 @@ SUPPORTED_UPLOAD_EXTENSIONS = {".pdf", ".txt"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 METADATA_FILENAME = "document.json"
+
+upload_limiter = RateLimiter(max_requests=6)
+ask_limiter = RateLimiter(max_requests=20)
 
 
 def resolve_session_dirs(session_id: str | None) -> tuple[Path, Path]:
@@ -64,12 +68,12 @@ def resolve_session_dirs(session_id: str | None) -> tuple[Path, Path]:
     "/upload",
     response_model=DocumentUploadResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(upload_limiter)],
 )
 async def upload_document(
     file: UploadFile = File(...),
     chunk_size: int = Form(1000, ge=200, le=4000),
     chunk_overlap: int = Form(200, ge=0, le=1000),
-    gemini_api_key: str | None = Form(None),
     x_session_id: str | None = Header(default=None),
 ) -> DocumentUploadResponse:
     """
@@ -79,7 +83,6 @@ async def upload_document(
         file: PDF or TXT file (maximum 10 MB)
         chunk_size: Characters per chunk (200-4000, default 1000)
         chunk_overlap: Overlap between chunks (default 200, must be below chunk_size)
-        gemini_api_key: Optional Gemini key used to create the embeddings
     """
     uploads_dir, index_dir = resolve_session_dirs(x_session_id)
 
@@ -119,7 +122,7 @@ async def upload_document(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
         )
-        create_and_save_store(chunks, str(index_dir), gemini_api_key)
+        create_and_save_store(chunks, str(index_dir))
 
         # Remember what was indexed, so the UI can restore it after a page reload.
         (index_dir / METADATA_FILENAME).write_text(
@@ -164,6 +167,7 @@ async def upload_document(
     "/rag/ask",
     response_model=RAGResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(ask_limiter)],
 )
 def ask_rag_question(
     request: RAGRequest,
@@ -175,23 +179,19 @@ def ask_rag_question(
     Accepts:
         question: The user's question
         provider: LLM provider ("auto", "gemini", "groq")
-        gemini_api_key / groq_api_key: Optional client keys, each used only for its own provider
         temperature: Response creativity (0.0-1.0)
         top_k: Number of document chunks to use for context
     """
     _, index_dir = resolve_session_dirs(x_session_id)
 
     try:
-        store = load_store(str(index_dir), request.gemini_api_key)
+        store = load_store(str(index_dir))
         result = run_rag(
             question=request.question,
             store=store,
             provider=request.provider,
-            api_key=request.api_key,
             temperature=request.temperature,
             top_k=request.top_k,
-            gemini_api_key=request.gemini_api_key,
-            groq_api_key=request.groq_api_key,
         )
         return RAGResponse(**result)
     except FileNotFoundError as exc:

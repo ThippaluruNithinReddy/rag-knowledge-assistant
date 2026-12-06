@@ -4,7 +4,8 @@ This file creates and returns the AI objects used by the application.
 Why it exists:
 We need one central place to configure and create the chat models (Gemini and
 Groq) and the embeddings model. This keeps the setup clean and avoids
-repeating the same code in many files.
+repeating the same code in many files. All API keys come from the server's
+settings; clients never send keys.
 """
 
 import logging
@@ -20,36 +21,25 @@ logger = logging.getLogger(__name__)
 SUPPORTED_CHAT_PROVIDERS = {"gemini", "groq"}
 
 
-def get_llm(
-    provider: str = "gemini",
-    api_key: str | None = None,
-    temperature: float = 0.7,
-) -> BaseChatModel:
+def get_llm(provider: str = "gemini", temperature: float = 0.7) -> BaseChatModel:
     """
-    Create and return the selected chat model with resolved credentials and temperature.
-
-    Priority for the API key:
-    1. The key passed to this function (sent by the client)
-    2. The key from settings (.env or the hosting environment)
+    Create and return the selected chat model, using the server's API key.
     """
     try:
         if provider == "gemini":
-            resolved_key = api_key or settings.gemini_api_key
-            if not resolved_key:
-                raise ValueError("Gemini API key not provided")
+            if not settings.gemini_api_key:
+                raise ValueError("Gemini API key is not configured")
             return ChatGoogleGenerativeAI(
                 model=settings.gemini_llm_model,
-                google_api_key=resolved_key,
+                google_api_key=settings.gemini_api_key,
                 temperature=temperature,
             )
         if provider == "groq":
-            resolved_key = api_key or settings.groq_api_key
-            if not resolved_key:
-                raise ValueError("Groq API key not provided")
-
+            if not settings.groq_api_key:
+                raise ValueError("Groq API key is not configured")
             return ChatGroq(
                 model=settings.groq_llm_model,
-                api_key=resolved_key,
+                api_key=settings.groq_api_key,
                 temperature=temperature,
             )
 
@@ -91,32 +81,6 @@ def get_chat_provider_order(provider: str) -> list[str]:
     return [provider]
 
 
-def resolve_user_key(
-    provider: str,
-    requested_provider: str,
-    api_key: str | None,
-    gemini_api_key: str | None,
-    groq_api_key: str | None,
-) -> str | None:
-    """
-    Pick the client-supplied key that belongs to `provider`, or None to use the server's key.
-
-    - gemini_api_key / groq_api_key are always used for their own provider only,
-      so a Gemini key is never sent to Groq (or the other way round).
-    - The older single `api_key` is used only when that provider was chosen
-      explicitly. In "auto" mode it is ignored, because we cannot know which
-      provider it belongs to.
-    """
-    per_provider_key = {"gemini": gemini_api_key, "groq": groq_api_key}.get(provider)
-    if per_provider_key:
-        return per_provider_key
-
-    if api_key and requested_provider == provider:
-        return api_key
-
-    return None
-
-
 def message_text(message) -> str:
     """
     Return the plain text of a chat model reply.
@@ -141,9 +105,9 @@ def message_text(message) -> str:
     return str(content)
 
 
-def get_embeddings(api_key: str | None = None):
+def get_embeddings():
     """
-    Create the embeddings model. A client-supplied Gemini key wins over the server's key.
+    Create the embeddings model, using the server's Gemini key.
     """
     provider = settings.embedding_provider.lower()
 
@@ -152,7 +116,7 @@ def get_embeddings(api_key: str | None = None):
 
         return GoogleGenerativeAIEmbeddings(
             model=settings.gemini_embedding_model,
-            google_api_key=api_key or settings.gemini_api_key,
+            google_api_key=settings.gemini_api_key,
         )
 
     raise RuntimeError(f"Unsupported embedding provider: {provider}")

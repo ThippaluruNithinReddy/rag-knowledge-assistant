@@ -707,26 +707,6 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="gemini-key">Gemini API Key <span style="color: var(--text-muted); font-weight: 400;">(optional)</span></label>
-                        <input 
-                            type="password" 
-                            id="gemini-key" 
-                            placeholder="AIza..." autocomplete="off"
-                        >
-                        <div class="input-helper">Used to index your document and for Gemini answers. Leave empty to use the server's key. Saved in this browser only.</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="groq-key">Groq API Key <span style="color: var(--text-muted); font-weight: 400;">(optional)</span></label>
-                        <input 
-                            type="password" 
-                            id="groq-key" 
-                            placeholder="gsk_..." autocomplete="off"
-                        >
-                        <div class="input-helper">Used only if Groq answers (fallback). Leave empty to use the server's key. Saved in this browser only.</div>
-                    </div>
-
-                    <div class="form-group">
                         <div class="slider-label">
                             <label for="temperature-slider">Temperature</label>
                             <span class="slider-value" id="temp-value">0.7</span>
@@ -894,8 +874,6 @@
         const DOCUMENT_STORAGE_KEY = 'rag_indexed_document';
         const DEFAULT_SETTINGS = {
             provider: 'auto',
-            gemini_key: '',
-            groq_key: '',
             temperature: 0.7,
             chunk_size: 1000,
             chunk_overlap: 200,
@@ -925,8 +903,6 @@
         function getSettings() {
             return {
                 provider: document.getElementById('provider-select').value,
-                gemini_key: document.getElementById('gemini-key').value.trim(),
-                groq_key: document.getElementById('groq-key').value.trim(),
                 temperature: parseFloat(document.getElementById('temperature-slider').value),
                 chunk_size: parseInt(document.getElementById('chunk-size').value, 10),
                 chunk_overlap: parseInt(document.getElementById('chunk-overlap').value, 10),
@@ -1048,11 +1024,12 @@
 
             try {
                 const savedSettings = JSON.parse(rawSettings);
+                // Earlier versions stored API keys here; drop them.
+                delete savedSettings.gemini_key;
+                delete savedSettings.groq_key;
                 const settings = { ...DEFAULT_SETTINGS, ...savedSettings };
 
                 document.getElementById('provider-select').value = settings.provider;
-                document.getElementById('gemini-key').value = settings.gemini_key;
-                document.getElementById('groq-key').value = settings.groq_key;
                 document.getElementById('temperature-slider').value = settings.temperature;
                 document.getElementById('chunk-size').value = settings.chunk_size;
                 document.getElementById('chunk-overlap').value = settings.chunk_overlap;
@@ -1196,9 +1173,6 @@
             formData.append('file', file);
             formData.append('chunk_size', String(settings.chunk_size));
             formData.append('chunk_overlap', String(settings.chunk_overlap));
-            if (settings.gemini_key) {
-                formData.append('gemini_api_key', settings.gemini_key);
-            }
 
             uploadButton.disabled = true;
             uploadButton.textContent = 'Uploading...';
@@ -1266,8 +1240,6 @@
                     body: JSON.stringify({
                         question,
                         provider: settings.provider,
-                        gemini_api_key: settings.gemini_key || null,
-                        groq_api_key: settings.groq_key || null,
                         temperature: settings.temperature,
                         top_k: settings.top_k
                     })

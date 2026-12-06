@@ -22,21 +22,6 @@ class ChatRequest(BaseModel):
         default="auto",
         description="The LLM provider to use for this chat request.",
     )
-    gemini_api_key: Optional[str] = Field(
-        default=None,
-        description="Optional Gemini key from the user. Used only for Gemini.",
-    )
-    groq_api_key: Optional[str] = Field(
-        default=None,
-        description="Optional Groq key from the user. Used only for Groq.",
-    )
-    api_key: Optional[str] = Field(
-        default=None,
-        description=(
-            "Older single key. Used only when provider is 'gemini' or 'groq', "
-            "and ignored in 'auto' mode. Prefer gemini_api_key / groq_api_key."
-        ),
-    )
     temperature: float = Field(
         default=0.7,
         ge=0.0,
@@ -66,24 +51,6 @@ class RAGRequest(BaseModel):
     provider: Literal["auto", "gemini", "groq"] = Field(
         default="auto",
         description="The LLM provider to use for this request.",
-    )
-    gemini_api_key: Optional[str] = Field(
-        default=None,
-        description=(
-            "Optional Gemini key from the user. Used for Gemini answers and for "
-            "embedding the question. Without it the server's key is used."
-        ),
-    )
-    groq_api_key: Optional[str] = Field(
-        default=None,
-        description="Optional Groq key from the user. Used only for Groq answers.",
-    )
-    api_key: Optional[str] = Field(
-        default=None,
-        description=(
-            "Older single key. Used only when provider is 'gemini' or 'groq', "
-            "and ignored in 'auto' mode. Prefer gemini_api_key / groq_api_key."
-        ),
     )
     temperature: float = Field(
         default=0.7,
