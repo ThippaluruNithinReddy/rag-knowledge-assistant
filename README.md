@@ -17,9 +17,10 @@ Built with **FastAPI, LangChain, FAISS and Google Gemini**, with an automatic **
 - **Grounded answers:** the prompt restricts the model to the retrieved context, and an `answerable` flag tells the client whether the document contained the answer
 - **LLM fallback:** Gemini first, then Groq; every response reports the `provider` used and whether `fallback_used`
 - **Private per visitor:** each browser gets its own index through an `X-Session-Id` header, so one person's upload never replaces another's
-- **Bring your own keys (optional):** the UI accepts a Gemini key and a Groq key; each key is only ever sent to its own provider
-- **Safe errors:** provider failures are mapped to clear messages (`400` rejected key, `429` rate limit) and raw provider errors are never returned
-- **Tunable per request:** chunk size and overlap (upload), `top_k`, `temperature`, provider and keys (question)
+- **Keys stay on the server:** the browser never sees or sends an API key; they live only in server environment variables
+- **Rate limited:** per-IP limits on upload, ask and chat protect the server's API quota
+- **Safe errors:** provider failures are mapped to clear messages (`503` server key misconfigured, `429` rate limit) and raw provider errors are never returned
+- **Tunable per request:** chunk size and overlap (upload), `top_k`, `temperature` and provider (question)
 - **Web UI served by the API:** open `/` for the interface and `/docs` for interactive API docs
 
 ## How it works
@@ -182,16 +183,14 @@ curl -X POST http://localhost:8000/rag/ask \
 | `provider` | `auto` | `auto`, `gemini` or `groq` |
 | `top_k` | `4` | Chunks used as context (1 to 20) |
 | `temperature` | `0.7` | 0.0 to 1.0, lower is more deterministic |
-| `gemini_api_key` | none | Optional; used only for Gemini |
-| `groq_api_key` | none | Optional; used only for Groq |
-| `api_key` | none | Older single key; honoured only when `provider` is `gemini` or `groq` |
 
 | Status | Meaning |
 |---|---|
-| `400` | No document uploaded yet, unsupported file type, invalid chunk settings or session ID, or a provider rejected the API key |
+| `400` | No document uploaded yet, unsupported file type, invalid chunk settings or session ID |
 | `413` | File larger than 10 MB |
 | `422` | Request field out of range |
-| `429` | The AI provider is rate-limited; try again shortly |
+| `429` | Too many requests from your IP (see `Retry-After`), or the AI provider is rate-limited |
+| `503` | The server's AI key is missing or invalid |
 | `500` | Unexpected failure (details are in the server logs) |
 
 ## Design decisions
@@ -199,7 +198,7 @@ curl -X POST http://localhost:8000/rag/ask \
 - **Prompt-level grounding.** The model must answer only from the retrieved context and reply with one exact sentence when the answer is missing. The API checks for that sentence to set `answerable`, so a frontend can treat "not found" as a normal result.
 - **Overlapping chunks.** A 200-character overlap keeps conditions and sentences that straddle a chunk boundary retrievable.
 - **Provider factory with ordered fallback.** `llm_factory.py` is the only place that knows how Gemini and Groq are created, so routes and the RAG chain stay provider-agnostic.
-- **Keys never cross providers.** Each client key is bound to its own provider; a Gemini key is never sent to Groq.
+- **Server-side keys only.** The API accepts no keys from clients, so nothing secret reaches the browser, and each key is used only for its own provider.
 - **Session-scoped indexes.** The session ID is validated against a strict pattern before it is used in a file path, so it cannot contain `..` or path separators.
 - **Normalised model output.** Gemini can return its reply as a list of content blocks while Groq returns a string; one helper turns both into plain text.
 - **Safe errors.** Provider failures are classified into clear client messages; full details stay in the logs.
@@ -231,10 +230,9 @@ There is no automated test suite yet (see [Roadmap](#roadmap)).
 - **Ephemeral storage on free hosting.** Uploaded files and indexes are lost when the instance restarts. The UI detects this and resets its "indexed document" state.
 - **One document per session.** A new upload replaces that session's previous index.
 - **No cleanup of old sessions.** Session folders are not deleted automatically.
-- **No authentication or rate limiting.** Anyone can use the demo and spend the server's API quota unless they enter their own keys.
+- **Basic rate limiting only.** Limits are per IP and held in memory (reset on restart, per instance), and there is no authentication, so a determined user can still spend the server's quota.
 - **No conversation memory.** Each question is answered independently.
 - **Basic chunking.** Fixed-size splitting handles tables and forms poorly.
-- **API keys in the browser.** Keys entered in the UI are stored in the browser's `localStorage` and sent with each request; use only on a device you trust.
 - **Local pickle index.** FAISS metadata is loaded with `allow_dangerous_deserialization=True`. This is safe only because the server writes the index itself; never load an index from an untrusted source.
 - **Tests are manual.** Only the loader and chunker have a test script.
 
@@ -245,4 +243,4 @@ There is no automated test suite yet (see [Roadmap](#roadmap)).
 - Conversation memory for follow-up questions
 - Re-ranking retrieved chunks and semantic chunking
 - Automated tests with a mocked LLM and embeddings
-- Authentication and rate limiting
+- Authentication and persistent (shared) rate limiting

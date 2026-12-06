@@ -8,26 +8,25 @@ to grow as the project gets more features.
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models.schemas import ChatRequest, ChatResponse
 from app.services.errors import classify_error
-from app.services.llm_factory import (
-    get_chat_provider_order,
-    get_llm,
-    message_text,
-    resolve_user_key,
-)
+from app.services.llm_factory import get_chat_provider_order, get_llm, message_text
+from app.services.rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["chat"])
+
+chat_limiter = RateLimiter(max_requests=10)
 
 
 @router.post(
     "/chat",
     response_model=ChatResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(chat_limiter)],
 )
 def chat(request: ChatRequest) -> ChatResponse:
     """
@@ -36,7 +35,6 @@ def chat(request: ChatRequest) -> ChatResponse:
     Accepts:
         message: The user's chat message
         provider: LLM provider ("auto", "gemini", "groq")
-        gemini_api_key / groq_api_key: Optional client keys, each used only for its own provider
         temperature: Response creativity (0.0-1.0)
     """
     try:
@@ -52,17 +50,7 @@ def chat(request: ChatRequest) -> ChatResponse:
 
     for index, provider in enumerate(providers_to_try):
         try:
-            llm = get_llm(
-                provider=provider,
-                api_key=resolve_user_key(
-                    provider,
-                    request.provider,
-                    request.api_key,
-                    request.gemini_api_key,
-                    request.groq_api_key,
-                ),
-                temperature=request.temperature,
-            )
+            llm = get_llm(provider=provider, temperature=request.temperature)
             llm_response = llm.invoke(request.message)
             return ChatResponse(
                 answer=message_text(llm_response),

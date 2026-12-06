@@ -63,8 +63,7 @@
 <text x="64" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
 <text x="86" y="402" font-size="16" font-weight="700" fill="#0f172a">Ask</text>
 <text x="56" y="432" font-size="12" fill="#475569">Question, provider, top-k,</text>
-<text x="56" y="451" font-size="12" fill="#475569">temperature and optional</text>
-<text x="56" y="470" font-size="12" fill="#475569">API keys</text>
+<text x="56" y="451" font-size="12" fill="#475569">temperature</text>
 <rect x="56" y="486" width="66" height="22" rx="11" fill="#dbeafe"/>
 <text x="89" y="501" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">Browser</text>
 <line x1="232" y1="445" x2="258" y2="445" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
