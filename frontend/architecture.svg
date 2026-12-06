@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 670" width="1150" height="670" font-family="Segoe UI, Arial, Helvetica, sans-serif" role="img" aria-label="Architecture of the Knowledge Assistant: indexing flow and question answering flow">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs>
+<rect width="1150" height="670" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="40" y="46" font-size="24" font-weight="700" fill="#0f172a">Knowledge Assistant: architecture</text>
+<text x="40" y="70" font-size="13" fill="#64748b">FastAPI + LangChain + FAISS, with Google Gemini and a Groq fallback</text>
+<rect x="20" y="92" width="1110" height="212" rx="12" fill="#f1f5f9" stroke="#e2e8f0"/>
+<text x="40" y="120" font-size="14" font-weight="700" fill="#334155">A  Indexing</text>
+<text x="134" y="120" font-size="12" fill="#64748b">POST /upload  (once per document)</text>
+<rect x="40" y="138" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="64" cy="164" r="12" fill="#4f46e5"/>
+<text x="64" y="169" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="86" y="170" font-size="16" font-weight="700" fill="#0f172a">Upload</text>
+<text x="56" y="200" font-size="12" fill="#475569">Choose a PDF or TXT file</text>
+<text x="56" y="219" font-size="12" fill="#475569">Sends chunk settings and a</text>
+<text x="56" y="238" font-size="12" fill="#475569">per-browser session ID</text>
+<rect x="56" y="254" width="66" height="22" rx="11" fill="#dbeafe"/>
+<text x="89" y="269" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">Browser</text>
+<line x1="232" y1="213" x2="258" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="260" y="138" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="284" cy="164" r="12" fill="#4f46e5"/>
+<text x="284" y="169" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="306" y="170" font-size="16" font-weight="700" fill="#0f172a">Load</text>
+<text x="276" y="200" font-size="12" fill="#475569">PyPDF or TextLoader reads</text>
+<text x="276" y="219" font-size="12" fill="#475569">the file; every page is</text>
+<text x="276" y="238" font-size="12" fill="#475569">tagged with its filename</text>
+<rect x="276" y="254" width="138" height="22" rx="11" fill="#e2e8f0"/>
+<text x="345" y="269" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">document_loader.py</text>
+<line x1="452" y1="213" x2="478" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="480" y="138" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="504" cy="164" r="12" fill="#4f46e5"/>
+<text x="504" y="169" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="526" y="170" font-size="16" font-weight="700" fill="#0f172a">Chunk</text>
+<text x="496" y="200" font-size="12" fill="#475569">Recursive text splitter</text>
+<text x="496" y="219" font-size="12" fill="#475569">1000 characters per chunk,</text>
+<text x="496" y="238" font-size="12" fill="#475569">200 characters of overlap</text>
+<rect x="496" y="254" width="86" height="22" rx="11" fill="#e2e8f0"/>
+<text x="539" y="269" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">chunker.py</text>
+<line x1="672" y1="213" x2="698" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="700" y="138" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="724" cy="164" r="12" fill="#4f46e5"/>
+<text x="724" y="169" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="746" y="170" font-size="16" font-weight="700" fill="#0f172a">Embed</text>
+<text x="716" y="200" font-size="12" fill="#475569">Gemini embedding model</text>
+<text x="716" y="219" font-size="12" fill="#475569">turns each chunk into</text>
+<text x="716" y="238" font-size="12" fill="#475569">a vector of numbers</text>
+<rect x="716" y="254" width="86" height="22" rx="11" fill="#ede9fe"/>
+<text x="759" y="269" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">Gemini API</text>
+<line x1="892" y1="213" x2="918" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="920" y="138" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="944" cy="164" r="12" fill="#4f46e5"/>
+<text x="944" y="169" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="966" y="170" font-size="16" font-weight="700" fill="#0f172a">Store</text>
+<text x="936" y="200" font-size="12" fill="#475569">FAISS index saved to disk</text>
+<text x="936" y="219" font-size="12" fill="#475569">faiss_index/&lt;session-id&gt;/</text>
+<text x="936" y="238" font-size="12" fill="#475569">plus document.json</text>
+<rect x="936" y="254" width="46" height="22" rx="11" fill="#dcfce7"/>
+<text x="959" y="269" font-size="11" font-weight="600" fill="#15803d" text-anchor="middle">Disk</text>
+<rect x="20" y="324" width="1110" height="212" rx="12" fill="#f1f5f9" stroke="#e2e8f0"/>
+<text x="40" y="352" font-size="14" font-weight="700" fill="#334155">B  Question answering</text>
+<text x="220" y="352" font-size="12" fill="#64748b">POST /rag/ask  (reads the index from step A)</text>
+<rect x="40" y="370" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="64" cy="396" r="12" fill="#4f46e5"/>
+<text x="64" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="86" y="402" font-size="16" font-weight="700" fill="#0f172a">Ask</text>
+<text x="56" y="432" font-size="12" fill="#475569">Question, provider, top-k,</text>
+<text x="56" y="451" font-size="12" fill="#475569">temperature and optional</text>
+<text x="56" y="470" font-size="12" fill="#475569">API keys</text>
+<rect x="56" y="486" width="66" height="22" rx="11" fill="#dbeafe"/>
+<text x="89" y="501" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">Browser</text>
+<line x1="232" y1="445" x2="258" y2="445" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="260" y="370" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="284" cy="396" r="12" fill="#4f46e5"/>
+<text x="284" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="306" y="402" font-size="16" font-weight="700" fill="#0f172a">Retrieve</text>
+<text x="276" y="432" font-size="12" fill="#475569">Embed question with Gemini</text>
+<text x="276" y="451" font-size="12" fill="#475569">FAISS returns the top-k</text>
+<text x="276" y="470" font-size="12" fill="#475569">closest chunks</text>
+<rect x="276" y="486" width="86" height="22" rx="11" fill="#ede9fe"/>
+<text x="319" y="501" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">Gemini API</text>
+<rect x="368" y="486" width="46" height="22" rx="11" fill="#dcfce7"/>
+<text x="391" y="501" font-size="11" font-weight="600" fill="#15803d" text-anchor="middle">Disk</text>
+<line x1="452" y1="445" x2="478" y2="445" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="480" y="370" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="504" cy="396" r="12" fill="#4f46e5"/>
+<text x="504" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="526" y="402" font-size="16" font-weight="700" fill="#0f172a">Prompt</text>
+<text x="496" y="432" font-size="12" fill="#475569">Chunks + question go into</text>
+<text x="496" y="451" font-size="12" fill="#475569">one prompt: answer ONLY</text>
+<text x="496" y="470" font-size="12" fill="#475569">from the context</text>
+<rect x="496" y="486" width="99" height="22" rx="11" fill="#e2e8f0"/>
+<text x="545" y="501" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">rag_chain.py</text>
+<line x1="672" y1="445" x2="698" y2="445" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="700" y="370" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="724" cy="396" r="12" fill="#4f46e5"/>
+<text x="724" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="746" y="402" font-size="16" font-weight="700" fill="#0f172a">Generate</text>
+<text x="716" y="432" font-size="12" fill="#475569">Gemini 2.5 Flash first;</text>
+<text x="716" y="451" font-size="12" fill="#475569">Groq if it fails or is</text>
+<text x="716" y="470" font-size="12" fill="#475569">rate-limited</text>
+<rect x="716" y="486" width="59" height="22" rx="11" fill="#ede9fe"/>
+<text x="745" y="501" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">Gemini</text>
+<rect x="781" y="486" width="46" height="22" rx="11" fill="#ffedd5"/>
+<text x="804" y="501" font-size="11" font-weight="600" fill="#c2410c" text-anchor="middle">Groq</text>
+<line x1="892" y1="445" x2="918" y2="445" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="920" y="370" width="190" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<circle cx="944" cy="396" r="12" fill="#4f46e5"/>
+<text x="944" y="401" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="966" y="402" font-size="16" font-weight="700" fill="#0f172a">Answer</text>
+<text x="936" y="432" font-size="12" fill="#475569">answer, sources,</text>
+<text x="936" y="451" font-size="12" fill="#475569">answerable, provider,</text>
+<text x="936" y="470" font-size="12" fill="#475569">fallback_used</text>
+<rect x="936" y="486" width="66" height="22" rx="11" fill="#dbeafe"/>
+<text x="969" y="501" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">Browser</text>
+<rect x="20" y="552" width="1110" height="72" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="40" y="580" font-size="13" font-weight="700" fill="#334155">Private per visitor</text>
+<text x="40" y="600" font-size="12" fill="#64748b">Each browser has its own index (X-Session-Id header).</text>
+<text x="412" y="580" font-size="13" font-weight="700" fill="#334155">Resilient</text>
+<text x="412" y="600" font-size="12" fill="#64748b">Gemini to Groq fallback; provider errors are never shown raw.</text>
+<text x="784" y="580" font-size="13" font-weight="700" fill="#334155">Hosting</text>
+<text x="784" y="600" font-size="12" fill="#64748b">Single Render web service; its disk is cleared on restart.</text>
+<text x="40" y="651" font-size="12" fill="#64748b">Legend</text>
+<rect x="96" y="636" width="66" height="22" rx="11" fill="#dbeafe"/>
+<text x="129" y="651" font-size="11" font-weight="600" fill="#1d4ed8" text-anchor="middle">Browser</text>
+<rect x="170" y="636" width="72" height="22" rx="11" fill="#e2e8f0"/>
+<text x="206" y="651" font-size="11" font-weight="600" fill="#334155" text-anchor="middle">App code</text>
+<rect x="250" y="636" width="86" height="22" rx="11" fill="#ede9fe"/>
+<text x="293" y="651" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">Gemini API</text>
+<rect x="344" y="636" width="72" height="22" rx="11" fill="#ffedd5"/>
+<text x="380" y="651" font-size="11" font-weight="600" fill="#c2410c" text-anchor="middle">Groq API</text>
+<rect x="424" y="636" width="46" height="22" rx="11" fill="#dcfce7"/>
+<text x="447" y="651" font-size="11" font-weight="600" fill="#15803d" text-anchor="middle">Disk</text>
+</svg>
