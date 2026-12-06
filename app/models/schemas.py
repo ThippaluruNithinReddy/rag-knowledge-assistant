@@ -22,12 +22,25 @@ class ChatRequest(BaseModel):
         default="auto",
         description="The LLM provider to use for this chat request.",
     )
+    gemini_api_key: Optional[str] = Field(
+        default=None,
+        description="Optional Gemini key from the user. Used only for Gemini.",
+    )
+    groq_api_key: Optional[str] = Field(
+        default=None,
+        description="Optional Groq key from the user. Used only for Groq.",
+    )
     api_key: Optional[str] = Field(
         default=None,
-        description="Optional API key from the user. If provided, overrides .env key.",
+        description=(
+            "Older single key. Used only when provider is 'gemini' or 'groq', "
+            "and ignored in 'auto' mode. Prefer gemini_api_key / groq_api_key."
+        ),
     )
-    temperature: Optional[float] = Field(
+    temperature: float = Field(
         default=0.7,
+        ge=0.0,
+        le=1.0,
         description="Controls creativity of response. Range 0.0-1.0.",
     )
 
@@ -49,21 +62,39 @@ class RAGRequest(BaseModel):
     Request body for asking a question over uploaded documents.
     """
 
-    question: str = Field(..., description="The user's question about the document.")
+    question: str = Field(..., min_length=1, description="The user's question about the document.")
     provider: Literal["auto", "gemini", "groq"] = Field(
         default="auto",
         description="The LLM provider to use for this request.",
     )
+    gemini_api_key: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional Gemini key from the user. Used for Gemini answers and for "
+            "embedding the question. Without it the server's key is used."
+        ),
+    )
+    groq_api_key: Optional[str] = Field(
+        default=None,
+        description="Optional Groq key from the user. Used only for Groq answers.",
+    )
     api_key: Optional[str] = Field(
         default=None,
-        description="Optional API key from the user. If provided, overrides .env key.",
+        description=(
+            "Older single key. Used only when provider is 'gemini' or 'groq', "
+            "and ignored in 'auto' mode. Prefer gemini_api_key / groq_api_key."
+        ),
     )
-    temperature: Optional[float] = Field(
+    temperature: float = Field(
         default=0.7,
+        ge=0.0,
+        le=1.0,
         description="Controls creativity of response. Range 0.0-1.0.",
     )
-    top_k: Optional[int] = Field(
+    top_k: int = Field(
         default=4,
+        ge=1,
+        le=20,
         description="Number of document chunks to retrieve for context.",
     )
 
@@ -104,3 +135,15 @@ class DocumentUploadResponse(BaseModel):
         ..., description="The overlap size used for splitting."
     )
     message: str = Field(..., description="A short status message about the upload.")
+
+
+class DocumentStatusResponse(BaseModel):
+    """
+    Response body describing the document indexed for the current session.
+    """
+
+    indexed: bool = Field(..., description="Whether a document index exists.")
+    filename: Optional[str] = Field(default=None, description="The indexed document name.")
+    chunks_created: Optional[int] = Field(default=None, description="Chunks in the index.")
+    chunk_size: Optional[int] = Field(default=None, description="Chunk size used.")
+    chunk_overlap: Optional[int] = Field(default=None, description="Chunk overlap used.")

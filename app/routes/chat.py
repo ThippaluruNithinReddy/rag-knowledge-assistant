@@ -1,5 +1,5 @@
 """
-This file will contain chat-related API endpoints.
+This file contains the direct chat endpoint.
 
 Why it exists:
 We keep chat routes separate so the API structure stays clean and easy
@@ -9,10 +9,15 @@ to grow as the project gets more features.
 import logging
 
 from fastapi import APIRouter, HTTPException, status
-from google.api_core.exceptions import ResourceExhausted
 
 from app.models.schemas import ChatRequest, ChatResponse
-from app.services.llm_factory import get_chat_provider_order, get_llm
+from app.services.errors import classify_error
+from app.services.llm_factory import (
+    get_chat_provider_order,
+    get_llm,
+    message_text,
+    resolve_user_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,70 +32,50 @@ router = APIRouter(tags=["chat"])
 def chat(request: ChatRequest) -> ChatResponse:
     """
     Accept a user message, send it to the selected provider, and return the answer.
-    
+
     Accepts:
         message: The user's chat message
         provider: LLM provider ("auto", "gemini", "groq")
-        api_key: Optional user-provided API key
+        gemini_api_key / groq_api_key: Optional client keys, each used only for its own provider
         temperature: Response creativity (0.0-1.0)
     """
     try:
         providers_to_try = get_chat_provider_order(request.provider)
     except RuntimeError as exc:
-        logger.exception("Chat provider initialization failed.")
+        logger.exception("Chat provider configuration is invalid.")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
+            detail="The chat provider configuration is invalid.",
         ) from exc
 
     last_exception: Exception | None = None
 
     for index, provider in enumerate(providers_to_try):
         try:
-            # Pass api_key and temperature from the request
             llm = get_llm(
                 provider=provider,
-                api_key=request.api_key,
+                api_key=resolve_user_key(
+                    provider,
+                    request.provider,
+                    request.api_key,
+                    request.gemini_api_key,
+                    request.groq_api_key,
+                ),
                 temperature=request.temperature,
             )
             llm_response = llm.invoke(request.message)
             return ChatResponse(
-                answer=llm_response.content,
+                answer=message_text(llm_response),
                 provider=provider,
                 fallback_used=index > 0,
             )
-        except ResourceExhausted as exc:
-            last_exception = exc
-            logger.warning(
-                "Quota exceeded for provider '%s'. Trying next provider if available.",
-                provider,
-            )
-        except RuntimeError as exc:
-            last_exception = exc
-            logger.warning(
-                "Initialization failed for provider '%s'. Trying next provider if available.",
-                provider,
-            )
         except Exception as exc:
             last_exception = exc
-            logger.exception(
-                "Chat request failed for provider '%s'. Trying next provider if available.",
+            logger.warning(
+                "Chat failed for provider '%s' (%s). Trying next provider if available.",
                 provider,
+                type(exc).__name__,
             )
 
-    if isinstance(last_exception, ResourceExhausted):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="All configured chat providers are rate-limited right now.",
-        ) from last_exception
-
-    if isinstance(last_exception, RuntimeError):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No configured chat provider could be initialized.",
-        ) from last_exception
-
-    raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="Failed to generate chat response from all configured providers.",
-    ) from last_exception
+    status_code, message = classify_error(last_exception or RuntimeError("no provider"))
+    raise HTTPException(status_code=status_code, detail=message) from last_exception

@@ -1,0 +1,71 @@
+"""
+This file turns low-level provider errors into safe, user-friendly API errors.
+
+Why it exists:
+Errors from Gemini, Groq or FAISS can contain internal details such as raw JSON
+from the provider. Clients should get a short message and the right HTTP status,
+while the full error stays in the server logs.
+"""
+
+from google.api_core.exceptions import ResourceExhausted
+
+RATE_LIMIT_MARKERS = ("429", "resource_exhausted", "rate limit", "rate_limit", "quota")
+INVALID_KEY_MARKERS = (
+    "api key not valid",
+    "api_key_invalid",
+    "invalid_api_key",
+    "invalid api key",
+    "incorrect api key",
+)
+
+
+def _error_chain_text(exc: BaseException) -> str:
+    """
+    Collect the text of an exception and everything that caused it.
+    """
+    texts: list[str] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        texts.append(str(current).lower())
+        current = current.__cause__ or current.__context__
+    return " | ".join(texts)
+
+
+def is_rate_limited(exc: BaseException) -> bool:
+    """
+    Return True when the error (or one of its causes) is a rate limit or quota error.
+    """
+    current: BaseException | None = exc
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, ResourceExhausted):
+            return True
+        current = current.__cause__ or current.__context__
+
+    text = _error_chain_text(exc)
+    return any(marker in text for marker in RATE_LIMIT_MARKERS)
+
+
+def classify_error(exc: BaseException) -> tuple[int, str]:
+    """
+    Map an exception to (HTTP status code, message that is safe to show to a user).
+    """
+    text = _error_chain_text(exc)
+
+    if any(marker in text for marker in INVALID_KEY_MARKERS):
+        return (
+            400,
+            "An API key was rejected by the provider. Check the key you entered, "
+            "or clear it to use the server's key.",
+        )
+
+    if is_rate_limited(exc):
+        return (
+            429,
+            "The AI provider is rate-limited right now. Please try again in a minute.",
+        )
+
+    return 500, "Could not complete the request. Please try again."
